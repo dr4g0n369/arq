@@ -37,6 +37,7 @@ def cli(*, worker_settings: str, burst: bool, check: bool, watch: str, verbose: 
     CLI to run the arq worker.
     """
     sys.path.append(os.getcwd())
+    print("worker_settings:", worker_settings)
     worker_settings_ = cast('WorkerSettingsType', import_string(worker_settings))
     if custom_log_dict:
         log_config = import_string(custom_log_dict)

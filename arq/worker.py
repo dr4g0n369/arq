@@ -437,6 +437,10 @@ class Worker:
         """
         For each job id, get the job definition, check it's not running and start it in a task
         """
+        job_priorities = [job_id.decode().split('_')[-1] for job_id in job_ids]
+        # sort job_ids by priority, higher priority first
+        job_ids = [job_id for _, job_id in sorted(zip(job_priorities, job_ids), key=lambda x: int(x[0]), reverse=True)]
+        # print("Job ids to start:", [job_id.decode() for job_id in job_ids])
         for job_id_b in job_ids:
             await self.sem.acquire()
 
@@ -516,7 +520,7 @@ class Worker:
             return await job_failed(JobExecutionFailed('job expired'))
 
         try:
-            function_name, args, kwargs, enqueue_job_try, enqueue_time_ms = deserialize_job_raw(
+            function_name, args, kwargs, enqueue_job_try, enqueue_time_ms, priority = deserialize_job_raw(
                 v, deserializer=self.job_deserializer
             )
         except SerializationError as e:

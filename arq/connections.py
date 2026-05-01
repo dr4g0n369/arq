@@ -126,6 +126,7 @@ class ArqRedis(BaseRedis):
         _defer_by: Union[None, int, float, timedelta] = None,
         _expires: Union[None, int, float, timedelta] = None,
         _job_try: Optional[int] = None,
+        priority: Optional[int] = 0, # default
         **kwargs: Any,
     ) -> Optional[Job]:
         """
@@ -145,7 +146,7 @@ class ArqRedis(BaseRedis):
         """
         if _queue_name is None:
             _queue_name = self.default_queue_name
-        job_id = _job_id or uuid4().hex
+        job_id = _job_id or uuid4().hex + "_" + str(priority)
         job_key = job_key_prefix + job_id
         if _defer_until and _defer_by:
             raise RuntimeError("use either 'defer_until' or 'defer_by' or neither, not both")
@@ -169,7 +170,8 @@ class ArqRedis(BaseRedis):
 
             expires_ms = expires_ms or score - enqueue_time_ms + self.expires_extra_ms
 
-            job = serialize_job(function, args, kwargs, _job_try, enqueue_time_ms, serializer=self.job_serializer)
+            print("Sending priority:", args, kwargs, priority)
+            job = serialize_job(function, args, kwargs, _job_try, enqueue_time_ms, priority, serializer=self.job_serializer)
             pipe.multi()
             pipe.psetex(job_key, expires_ms, job)
             pipe.zadd(_queue_name, {job_id: score})
@@ -178,7 +180,7 @@ class ArqRedis(BaseRedis):
             except WatchError:
                 # job got enqueued since we checked 'job_exists'
                 return None
-        return Job(job_id, redis=self, _queue_name=_queue_name, _deserializer=self.job_deserializer)
+        return Job(job_id, priority=priority, redis=self, _queue_name=_queue_name, _deserializer=self.job_deserializer)
 
     async def _get_job_result(self, key: bytes) -> JobResult:
         job_id = key[len(result_key_prefix) :].decode()

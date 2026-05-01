@@ -48,6 +48,7 @@ class JobDef:
     enqueue_time: datetime
     score: Optional[int]
     job_id: Optional[str]
+    priority: Optional[int]
 
     def __post_init__(self) -> None:
         if isinstance(self.score, float):
@@ -68,20 +69,21 @@ class Job:
     Holds data a reference to a job.
     """
 
-    __slots__ = 'job_id', '_redis', '_queue_name', '_deserializer'
+    __slots__ = 'job_id', '_redis', 'priority', '_queue_name', '_deserializer'
 
     def __init__(
         self,
         job_id: str,
         redis: 'Redis[bytes]',
+        priority: Optional[int] = 0,
         _queue_name: str = default_queue_name,
         _deserializer: Optional[Deserializer] = None,
     ):
         self.job_id = job_id
+        self.priority = priority 
         self._redis = redis
         self._queue_name = _queue_name
         self._deserializer = _deserializer
-
     async def result(
         self, timeout: Optional[float] = None, *, poll_delay: float = 0.5, pole_delay: Optional[float] = None
     ) -> Any:
@@ -214,10 +216,11 @@ def serialize_job(
     kwargs: dict[str, Any],
     job_try: Optional[int],
     enqueue_time_ms: int,
+    priority: Optional[int] = 0,
     *,
     serializer: Optional[Serializer] = None,
 ) -> bytes:
-    data = {'t': job_try, 'f': function_name, 'a': args, 'k': kwargs, 'et': enqueue_time_ms}
+    data = {'t': job_try, 'f': function_name, 'a': args, 'k': kwargs, 'et': enqueue_time_ms, 'p': priority}
     if serializer is None:
         serializer = pickle.dumps
     try:
@@ -296,7 +299,7 @@ def deserialize_job_raw(
         deserializer = pickle.loads
     try:
         d = deserializer(r)
-        return d['f'], d['a'], d['k'], d['t'], d['et']
+        return d['f'], d['a'], d['k'], d['t'], d['et'], d['p']
     except Exception as e:
         raise DeserializationError('unable to deserialize job') from e
 
